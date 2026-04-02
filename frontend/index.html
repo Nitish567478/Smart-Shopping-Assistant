@@ -17,6 +17,8 @@
       --accent-strong: #0e4fd1;
       --accent-soft: rgba(20, 99, 255, 0.14);
       --bot-tint: #f8fafc;
+      --bot-accent: #0f766e;
+      --bot-accent-soft: rgba(15, 118, 110, 0.1);
       --shadow: 0 24px 70px rgba(31, 41, 55, 0.12);
     }
 
@@ -170,9 +172,21 @@
 
     .message.bot {
       align-self: flex-start;
-      background: var(--bot-tint);
-      border: 1px solid rgba(15, 23, 42, 0.08);
+      background:
+        linear-gradient(180deg, rgba(15, 118, 110, 0.04), rgba(255, 255, 255, 0.9)),
+        var(--bot-tint);
+      border: 1px solid rgba(15, 118, 110, 0.12);
       border-bottom-left-radius: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .message.bot::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 4px;
+      background: linear-gradient(180deg, #14b8a6, #0f766e);
     }
 
     .message-title {
@@ -184,6 +198,11 @@
       opacity: 0.68;
     }
 
+    .message.bot .message-title {
+      color: var(--bot-accent);
+      opacity: 1;
+    }
+
     .message-body {
       font-size: 15px;
       line-height: 1.7;
@@ -191,6 +210,44 @@
 
     .message-body div + div {
       margin-top: 6px;
+    }
+
+    .message-body .reply-line {
+      display: block;
+    }
+
+    .message-body .reply-highlight {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--bot-accent-soft);
+      color: var(--bot-accent);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .message-body .reply-label {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(20, 99, 255, 0.1);
+      color: var(--accent-strong);
+      font-size: 12px;
+      font-weight: 700;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+
+    .message-body .reply-note {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .message-body .reply-emoji {
+      font-size: 18px;
+      line-height: 1;
     }
 
     .message-body ul {
@@ -325,14 +382,14 @@
       <div class="toolbar">
         <div class="toolbar-copy">
           <div class="toolbar-title">Chat With Your Product Finder</div>
-          <div class="toolbar-subtitle">Try: "show me nike shoes", "men t-shirt price", "smart tv", or "cheapest adidas"</div>
+          <div class="toolbar-subtitle">Try: "women saree", "men t-shirt", "smart tv", "laptop", or "beauty products"</div>
         </div>
         <div id="status" class="status"></div>
       </div>
 
       <div id="chat">
         <div class="starter" id="starter">
-          The assistant can list matching products, show prices, and surface the lowest-price product link when available.
+          Ask about shopping categories or products. If Gemini is unavailable, the assistant will still guide you using the supported catalog taxonomy.
         </div>
         <div class="messages" id="messages"></div>
       </div>
@@ -403,7 +460,35 @@
       );
     }
 
-    function formatMessage(text) {
+    function formatBotLine(line) {
+      const safeLine = linkify(line);
+      const emojiMatch = line.match(/^([\p{Emoji_Presentation}\p{Extended_Pictographic}][^\w]*)\s*(.+)$/u);
+
+      if (emojiMatch) {
+        return `
+          <span class="reply-highlight">
+            <span class="reply-emoji">${escapeHtml(emojiMatch[1].trim())}</span>
+            <span>${linkify(emojiMatch[2])}</span>
+          </span>
+        `;
+      }
+
+      if (line.includes(":") && line.indexOf(":") < 26) {
+        const [label, ...rest] = line.split(":");
+        const content = rest.join(":").trim();
+        if (content) {
+          return `<span class="reply-line"><span class="reply-label">${escapeHtml(label.trim())}</span>${linkify(content)}</span>`;
+        }
+      }
+
+      if (line.toLowerCase().includes("sorry") || line.toLowerCase().includes("please check")) {
+        return `<span class="reply-line reply-note">${safeLine}</span>`;
+      }
+
+      return `<span class="reply-line">${safeLine}</span>`;
+    }
+
+    function formatMessage(text, type = "bot") {
       const normalized = String(text).replace(/\\n/g, "\n").trim();
       const lines = normalized.split("\n");
       const blocks = [];
@@ -430,7 +515,11 @@
           listItems = [];
         }
 
-        blocks.push(`<div>${linkify(line)}</div>`);
+        const content = type === "bot"
+          ? formatBotLine(line)
+          : `<span class="reply-line">${linkify(line)}</span>`;
+
+        blocks.push(`<div>${content}</div>`);
       }
 
       if (listItems.length) {
@@ -445,7 +534,7 @@
       const title = type === "user" ? "You" : "Assistant";
 
       div.className = `message ${type}`;
-      div.innerHTML = `<div class="message-title">${title}</div><div class="message-body">${formatMessage(text)}</div>`;
+      div.innerHTML = `<div class="message-title">${title}</div><div class="message-body">${formatMessage(text, type)}</div>`;
       messages.appendChild(div);
     }
 
