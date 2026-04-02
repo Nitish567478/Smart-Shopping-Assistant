@@ -1,0 +1,7 @@
+.env
+python-backend/.env
+__pycache__/
+python-backend/__pycache__/
+node_modules/
+python-backend/node_modules/
+*.pyc
